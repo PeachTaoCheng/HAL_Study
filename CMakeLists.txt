@@ -46,6 +46,7 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     E:/STM32_File/Cmake/Study_HAL/Hardware/Src/key.c
+    E:/STM32_File/Cmake/Study_HAL/Hardware/Src/flash.c
 )
 
 # Add include paths
