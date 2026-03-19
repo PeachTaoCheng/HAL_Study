@@ -19,9 +19,10 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "spi.h"
+#include "stm32f1xx_hal_gpio.h"
 #include "tim.h"
 #include "gpio.h"
-
+#include "usart.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "key.h"
@@ -48,6 +49,8 @@
 
 /* USER CODE BEGIN PV */
 volatile uint32_t Timer_System_Count_ = 0;
+uint8_t USART_Data;
+uint32_t Led_speed = 100;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -92,44 +95,22 @@ int main(void)
   MX_GPIO_Init();
   MX_TIM2_Init();
   MX_SPI1_Init();
+  MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-  HAL_TIM_Base_Start_IT(&htim2); // 启动 TIM2 并使能中断
 
-  uint8_t Led_state[1] = {0xff};
-  Read_data((uint32_t)0x00, Led_state, 1);
-  {
-    if(Led_state[0] == 0x00)
-    {
-      HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
-    }
-    else 
-    {
-      HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
-    }
-  }
+  HAL_TIM_Base_Start_IT(&htim2); // 启动 TIM2 并使能中断
+  HAL_UART_Receive_IT(&huart1, &USART_Data, 1);
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    uint8_t key_state = key_get_state();
-    uint8_t laststate[2] = {0x00 , 0x01};
-    if(key_state == 0)
+    if(Timer_System_Count_ >= Led_speed)
     {
       HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
-      // 直接读取 ODR(输出数据寄存器) 的状态，屏蔽外部物理电压不达标的影响
-      uint8_t gpio_state = (GPIOC->ODR & GPIO_PIN_13) ? 1 : 0;
-      if(gpio_state == 0)
-      {
-        // 发送 laststate 数组的第一个元素，长度为 1 字节
-        send_data((uint32_t)0x00, &laststate[0], 1);
-      }
-      else
-      {
-        // 发送 laststate 数组的第二个元素，长度为 1 字节
-        send_data((uint32_t)0x00, &laststate[1], 1);
-      }
+      Timer_System_Count_ = 0;
     }
     /* USER CODE END WHILE */
 
@@ -178,7 +159,27 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+  if(USART_Data == 0x00)
+  {
+    Led_speed = 100;
+  }
+  else if(USART_Data == 0x01)
+  {
+    Led_speed = 50;
+  }
+  else if(USART_Data == 0x02)
+  {
+    Led_speed = 20;
+  }
+  else 
+  {
+    Led_speed = 500;
+  }
 
+  HAL_UART_Receive_IT(&huart1, &USART_Data, 1);
+}
 /* USER CODE END 4 */
 
 /**
